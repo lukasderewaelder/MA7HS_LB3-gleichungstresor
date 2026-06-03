@@ -122,14 +122,14 @@
         .step-row.active { opacity: 1; text-shadow: 0 0 5px rgba(16, 185, 129, 0.4); }
         .step-row.completed { opacity: 0.6; color: #4b5563; }
 
-        /* WICHTIG: white-space nowrap bei allen Text-Containern der Gleichung */
-        .eq-left { width: 45%; text-align: right; padding-right: clamp(5px, 1vw, 15px); white-space: nowrap; }
-        .eq-center { width: 5%; text-align: center; color: var(--metal-mid); white-space: nowrap; }
-        .eq-right { width: 35%; text-align: left; padding-left: clamp(5px, 1vw, 15px); white-space: nowrap; }
-        .action-area { width: 15%; color: var(--accent-action); border-left: 2px dashed rgba(255,255,255,0.1); padding-left: clamp(5px, 1vw, 15px); white-space: nowrap; }
+        /* WICHTIG: min-width: max-content und flex verhindern das Überlappen der Zeichen! */
+        .eq-left { flex: 1 0 auto; min-width: max-content; text-align: right; padding-right: clamp(5px, 1vw, 15px); white-space: nowrap; }
+        .eq-center { flex: 0 0 auto; min-width: max-content; text-align: center; color: var(--metal-mid); padding: 0 5px; white-space: nowrap; }
+        .eq-right { flex: 1 0 auto; min-width: max-content; text-align: left; padding-left: clamp(5px, 1vw, 15px); white-space: nowrap; }
+        .action-area { flex: 0 0 auto; min-width: max-content; color: var(--accent-action); border-left: 2px dashed rgba(255,255,255,0.1); margin-left: 10px; padding-left: clamp(5px, 1vw, 15px); white-space: nowrap; }
         
         .input-box {
-            display: inline-block; min-width: 40px; border-bottom: 3px solid var(--accent-warning);
+            display: inline-block; min-width: clamp(20px, 4vw, 40px); border-bottom: 3px solid var(--accent-warning);
             color: var(--accent-warning); text-align: center; padding: 0 5px;
             white-space: nowrap;
         }
@@ -277,7 +277,7 @@
         .btn:active { transform: translateY(clamp(2px, 0.5vh, 4px)); box-shadow: 0 0 0 #4b5563, inset 0 2px 4px rgba(0,0,0,0.3); }
         
         .btn.op { background: linear-gradient(180deg, #fcd34d 0%, #d97706 100%); box-shadow: 0 clamp(2px, 0.5vh, 4px) 0 #92400e; color: #111; }
-        .btn.action { background: linear-gradient(180deg, #34d399 0%, #059669 100%); box-shadow: 0 clamp(2px, 0.5vh, 4px) 0 #064e3b; color: white; grid-column: span 4; font-size: clamp(16px, 2.5vh, 20px); letter-spacing: 2px;}
+        .btn.action { background: linear-gradient(180deg, #34d399 0%, #059669 100%); box-shadow: 0 clamp(2px, 0.5vh, 4px) 0 #064e3b; color: white; grid-column: span 3; font-size: clamp(16px, 2.5vh, 20px); letter-spacing: 2px;}
         .btn.clear { background: linear-gradient(180deg, #f87171 0%, #dc2626 100%); box-shadow: 0 clamp(2px, 0.5vh, 4px) 0 #991b1b; color: white; }
         .btn.var-x { background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%); box-shadow: 0 clamp(2px, 0.5vh, 4px) 0 #075985; color: white; font-style: italic; }
 
@@ -323,7 +323,7 @@
         /* --- RESPONSIVE LOGIK --- */
         @media (max-width: 768px) {
             .game-container { flex-direction: column; }
-            .board { flex: 0.8; padding: 15px; } 
+            .board { flex: 0.8; padding: 10px; font-size: clamp(13px, 3.5vw, 18px); } 
             
             .controls-panel { padding: 10px; flex: 1.5; }
             
@@ -336,7 +336,13 @@
         }
 
         @media (max-width: 400px) {
-            .board { font-size: clamp(14px, 5vw, 18px); padding: 10px; }
+            .board { font-size: clamp(11px, 4vw, 14px); padding: 8px; }
+            
+            /* Weniger Padding an den Spalten auf sehr schmalen Bildschirmen */
+            .eq-left { padding-right: 5px; }
+            .eq-right { padding-left: 5px; }
+            .action-area { padding-left: 5px; margin-left: 5px; }
+            
             .btn { font-size: clamp(16px, 4vw, 20px); }
         }
 
@@ -344,7 +350,7 @@
             header { display: none; } 
             body { padding: 5px; }
             .game-container { flex-direction: row; gap: 10px; }
-            .board { flex: 1; padding: 10px; font-size: clamp(14px, 4vh, 18px); }
+            .board { flex: 1; padding: 10px; font-size: clamp(12px, 4vh, 16px); }
             .controls-panel { flex: 1.5; padding: 10px; flex-direction: row; gap: 15px; align-items: center;}
             .safe-area { flex: 0.5; flex-direction: column; }
             .safe-visual-container { width: clamp(60px, 30vh, 90px); height: clamp(60px, 30vh, 90px); margin-bottom: 5px; }
@@ -432,8 +438,9 @@
                     <button class="btn clear" onclick="clearInput()">C</button>
                     <button class="btn" onclick="inputNumpad('0')">0</button>
                     <button class="btn" onclick="inputNumpad(',')">,</button>
-                    <button class="btn var-x" onclick="inputNumpad('x')">x</button>
+                    <button class="btn op" onclick="inputNumpad('·')">·</button>
                     
+                    <button class="btn var-x" onclick="inputNumpad('x')">x</button>
                     <button class="btn action" onclick="checkAnswer()">ENTRIEGELN</button>
                 </div>
             </div>
@@ -560,69 +567,150 @@
         function generateEquationSequence(level) {
             let x = Math.floor(Math.random() * 9) + 2; 
             let rows = [];
+            let isLevel2 = (level === 2);
+            let xFloatStr = isLevel2 ? (Math.random() * 9 + 1).toFixed(1).replace('.', ',') : x.toString();
+            let xNum = isLevel2 ? parseFloat(xFloatStr.replace(',', '.')) : x;
 
-            if (level === 1) {
-                let type = Math.random() > 0.5 ? 'add' : 'mult';
-                if (type === 'add') {
-                    let a = Math.floor(Math.random() * 15) + 1;
-                    let isPlus = Math.random() > 0.5;
-                    let b = isPlus ? x + a : x - a;
-                    let op = isPlus ? `-${a}` : `+${a}`;
-                    let opSpaced = isPlus ? `- ${a}` : `+ ${a}`;
-                    let startSign = isPlus ? '+' : '-';
-                    
-                    rows.push({ leftStr: `x ${startSign} ${a}`, rightStr: `${b}`, expectedAction: op });
-                    rows.push({ expectedLeft: `x ${startSign} ${a} ${opSpaced}`, expectedRight: `${b} ${opSpaced}`, expectedAction: null, isIntermediate: true });
-                    rows.push({ expectedLeft: `x`, expectedRight: `${x}`, expectedAction: null, isFinal: true });
-                } else {
-                    let c = Math.floor(Math.random() * 8) + 2;
-                    rows.push({ leftStr: `${c}x`, rightStr: `${c * x}`, expectedAction: `:${c}` });
-                    rows.push({ expectedLeft: `${c}x : ${c}`, expectedRight: `${c * x} : ${c}`, expectedAction: null, isIntermediate: true });
-                    rows.push({ expectedLeft: `x`, expectedRight: `${x}`, expectedAction: null, isFinal: true });
-                }
-            } else if (level === 2) {
-                let xFloat = (Math.random() * 9 + 1).toFixed(1);
-                let xStr = xFloat.replace('.', ',');
-                let type = Math.random() > 0.5 ? 'add' : 'mult';
-                
-                if (type === 'add') {
-                    let aFloat = (Math.random() * 10 + 1).toFixed(1);
-                    let aStr = aFloat.replace('.', ',');
-                    let isPlus = Math.random() > 0.5;
-                    let bFloat = isPlus ? (parseFloat(xFloat) + parseFloat(aFloat)).toFixed(1) : (parseFloat(xFloat) - parseFloat(aFloat)).toFixed(1);
-                    let bStr = bFloat.replace('.', ',');
-                    
-                    let op = isPlus ? `-${aStr}` : `+${aStr}`;
-                    let opSpaced = isPlus ? `- ${aStr}` : `+ ${aStr}`;
-                    let startSign = isPlus ? '+' : '-';
+            let isXRightSide = Math.random() > 0.5;
 
-                    rows.push({ leftStr: `x ${startSign} ${aStr}`, rightStr: `${bStr}`, expectedAction: op });
-                    rows.push({ expectedLeft: `x ${startSign} ${aStr} ${opSpaced}`, expectedRight: `${bStr} ${opSpaced}`, expectedAction: null, isIntermediate: true });
-                    rows.push({ expectedLeft: `x`, expectedRight: `${xStr}`, expectedAction: null, isFinal: true });
+            if (level === 1 || level === 2) {
+                let type = Math.random() > 0.5 ? 'add' : 'mult';
+
+                if (type === 'add') {
+                    let a = isLevel2 ? parseFloat((Math.random() * 10 + 1).toFixed(1)) : Math.floor(Math.random() * 15) + 1;
+                    let isPlus = Math.random() > 0.5;
+                    let isXFirst = Math.random() > 0.5;
+
+                    let b = isPlus ? xNum + a : xNum - a;
+
+                    let aStr = isLevel2 ? a.toFixed(1).replace('.', ',') : a.toString();
+                    let bStr = isLevel2 ? b.toFixed(1).replace('.', ',') : b.toString();
+                    let xStr = xFloatStr;
+
+                    let termStr, op, opSpaced, termInt;
+
+                    if (isXFirst) {
+                        let sign = isPlus ? '+' : '-';
+                        termStr = `x ${sign} ${aStr}`;
+                        op = isPlus ? `-${aStr}` : `+${aStr}`;
+                        opSpaced = isPlus ? `- ${aStr}` : `+ ${aStr}`;
+                        termInt = `x ${sign} ${aStr} ${opSpaced}`;
+                    } else {
+                        if (isPlus) {
+                            termStr = `${aStr} + x`;
+                            op = `-${aStr}`;
+                            opSpaced = `- ${aStr}`;
+                            termInt = `${aStr} + x ${opSpaced}`;
+                        } else {
+                            termStr = `-${aStr} + x`;
+                            op = `+${aStr}`;
+                            opSpaced = `+ ${aStr}`;
+                            termInt = `-${aStr} + x ${opSpaced}`;
+                        }
+                    }
+
+                    let valStr = bStr;
+                    let valInt = `${bStr} ${opSpaced}`;
+                    let finalTerm = `x`;
+                    let finalVal = xStr;
+
+                    rows.push(isXRightSide ? { leftStr: valStr, rightStr: termStr, expectedAction: op } : { leftStr: termStr, rightStr: valStr, expectedAction: op });
+                    rows.push(isXRightSide ? { expectedLeft: valInt, expectedRight: termInt, expectedAction: null, isIntermediate: true } : { expectedLeft: termInt, expectedRight: valInt, expectedAction: null, isIntermediate: true });
+                    rows.push(isXRightSide ? { expectedLeft: finalVal, expectedRight: finalTerm, expectedAction: null, isFinal: true } : { expectedLeft: finalTerm, expectedRight: finalVal, expectedAction: null, isFinal: true });
+
                 } else {
-                    let cFloat = (Math.floor(Math.random() * 5) + 2); 
-                    let rightFloat = (cFloat * parseFloat(xFloat)).toFixed(1);
-                    let rightStr = rightFloat.replace('.', ',');
-                    
-                    rows.push({ leftStr: `${cFloat}x`, rightStr: `${rightStr}`, expectedAction: `:${cFloat}` });
-                    rows.push({ expectedLeft: `${cFloat}x : ${cFloat}`, expectedRight: `${rightStr} : ${cFloat}`, expectedAction: null, isIntermediate: true });
-                    rows.push({ expectedLeft: `x`, expectedRight: `${xStr}`, expectedAction: null, isFinal: true });
+                    let c = Math.floor(Math.random() * 5) + 2;
+                    let b = c * xNum;
+
+                    let cStr = c.toString();
+                    let bStr = isLevel2 ? b.toFixed(1).replace('.', ',') : b.toString();
+                    let xStr = xFloatStr;
+
+                    let showDot = Math.random() > 0.5;
+                    let isXFirst = Math.random() > 0.5;
+
+                    let termStr;
+                    if (isXFirst) {
+                        termStr = `x · ${cStr}`; // Zwingend Malpunkt, wenn x vorne steht
+                    } else {
+                        termStr = showDot ? `${cStr} · x` : `${cStr}x`;
+                    }
+
+                    let op = `:${cStr}`;
+                    let opSpaced = `: ${cStr}`;
+                    let termInt = `${termStr} ${opSpaced}`;
+                    let valStr = bStr;
+                    let valInt = `${bStr} ${opSpaced}`;
+                    let finalTerm = `x`;
+                    let finalVal = xStr;
+
+                    rows.push(isXRightSide ? { leftStr: valStr, rightStr: termStr, expectedAction: op } : { leftStr: termStr, rightStr: valStr, expectedAction: op });
+                    rows.push(isXRightSide ? { expectedLeft: valInt, expectedRight: termInt, expectedAction: null, isIntermediate: true } : { expectedLeft: termInt, expectedRight: valInt, expectedAction: null, isIntermediate: true });
+                    rows.push(isXRightSide ? { expectedLeft: finalVal, expectedRight: finalTerm, expectedAction: null, isFinal: true } : { expectedLeft: finalTerm, expectedRight: finalVal, expectedAction: null, isFinal: true });
                 }
             } else if (level === 3) {
                 let c = Math.floor(Math.random() * 5) + 2;
                 let a = Math.floor(Math.random() * 10) + 1;
                 let isPlus = Math.random() > 0.5;
+                let isXFirst = Math.random() > 0.5;
+
                 let b = isPlus ? (c * x) + a : (c * x) - a;
-                
-                let op1 = isPlus ? `-${a}` : `+${a}`;
-                let op1Spaced = isPlus ? `- ${a}` : `+ ${a}`;
-                let startSign = isPlus ? '+' : '-';
-                
-                rows.push({ leftStr: `${c}x ${startSign} ${a}`, rightStr: `${b}`, expectedAction: op1 });
-                rows.push({ expectedLeft: `${c}x ${startSign} ${a} ${op1Spaced}`, expectedRight: `${b} ${op1Spaced}`, expectedAction: null, isIntermediate: true });
-                rows.push({ expectedLeft: `${c}x`, expectedRight: `${c * x}`, expectedAction: `:${c}` });
-                rows.push({ expectedLeft: `${c}x : ${c}`, expectedRight: `${c * x} : ${c}`, expectedAction: null, isIntermediate: true });
-                rows.push({ expectedLeft: `x`, expectedRight: `${x}`, expectedAction: null, isFinal: true });
+
+                let cStr = c.toString();
+                let aStr = a.toString();
+                let bStr = b.toString();
+                let xStr = x.toString();
+
+                let showDot = Math.random() > 0.5;
+                let isMultXFirst = Math.random() > 0.5;
+                let cxStr;
+                if (isMultXFirst) {
+                    cxStr = `x · ${cStr}`; // Zwingend Malpunkt, wenn x vorne steht
+                } else {
+                    cxStr = showDot ? `${cStr} · x` : `${cStr}x`;
+                }
+
+                let term1Str, op1, op1Spaced, term1Int;
+
+                if (isXFirst) {
+                    let sign = isPlus ? '+' : '-';
+                    term1Str = `${cxStr} ${sign} ${aStr}`;
+                    op1 = isPlus ? `-${aStr}` : `+${aStr}`;
+                    op1Spaced = isPlus ? `- ${aStr}` : `+ ${aStr}`;
+                    term1Int = `${cxStr} ${sign} ${aStr} ${op1Spaced}`;
+                } else {
+                    if (isPlus) {
+                        term1Str = `${aStr} + ${cxStr}`;
+                        op1 = `-${aStr}`;
+                        op1Spaced = `- ${aStr}`;
+                        term1Int = `${aStr} + ${cxStr} ${op1Spaced}`;
+                    } else {
+                        term1Str = `-${aStr} + ${cxStr}`;
+                        op1 = `+${aStr}`;
+                        op1Spaced = `+ ${aStr}`;
+                        term1Int = `-${aStr} + ${cxStr} ${op1Spaced}`;
+                    }
+                }
+
+                let val1Str = bStr;
+                let val1Int = `${bStr} ${op1Spaced}`;
+
+                let term2Str = cxStr;
+                let val2Str = (c * x).toString();
+                let op2 = `:${cStr}`;
+                let op2Spaced = `: ${cStr}`;
+
+                let term2Int = `${term2Str} ${op2Spaced}`;
+                let val2Int = `${val2Str} ${op2Spaced}`;
+
+                let finalTerm = `x`;
+                let finalVal = xStr;
+
+                rows.push(isXRightSide ? { leftStr: val1Str, rightStr: term1Str, expectedAction: op1 } : { leftStr: term1Str, rightStr: val1Str, expectedAction: op1 });
+                rows.push(isXRightSide ? { expectedLeft: val1Int, expectedRight: term1Int, expectedAction: null, isIntermediate: true } : { expectedLeft: term1Int, expectedRight: val1Int, expectedAction: null, isIntermediate: true });
+                rows.push(isXRightSide ? { expectedLeft: val2Str, expectedRight: term2Str, expectedAction: op2 } : { expectedLeft: term2Str, expectedRight: val2Str, expectedAction: op2 });
+                rows.push(isXRightSide ? { expectedLeft: val2Int, expectedRight: term2Int, expectedAction: null, isIntermediate: true } : { expectedLeft: term2Int, expectedRight: val2Int, expectedAction: null, isIntermediate: true });
+                rows.push(isXRightSide ? { expectedLeft: finalVal, expectedRight: finalTerm, expectedAction: null, isFinal: true } : { expectedLeft: finalTerm, expectedRight: finalVal, expectedAction: null, isFinal: true });
             }
             return { rows: rows };
         }
@@ -695,13 +783,26 @@
             if (!str) return "";
             let s = str.replace(/\s+/g, '');
             s = s.replace(/,/g, '.');
+            // Malzeichen ignorieren, damit 4x, 4*x und 4·x als identisch gewertet werden
+            s = s.replace(/[\*·]/g, '');
+            
             s = s.replace(/\d+(\.\d+)?/g, function(match) {
                 return parseFloat(match).toString();
             });
+            
+            // Konvertiert x4 zu 4x (falls jemand x*4 eingibt)
+            s = s.replace(/x(\d+(?:\.\d+)?)/g, '$1x');
+            
             return s;
         }
 
         function validateInput(input, expected) {
+            let inputNoSpaces = input.replace(/\s+/g, '');
+            // Dyskalkulie-freundlicher Hinweis für fehlenden Malpunkt bei x gefolgt von Zahl
+            if (/x\d/.test(inputNoSpaces)) {
+                return { correct: false, hint: "Zahlen nach dem 'x' müssen mit einem Malpunkt getrennt werden (z.B. x·6) oder schreibe sie davor (6x)." };
+            }
+
             let normalizedInput = normalizeMathString(input);
             let normalizedExpected = normalizeMathString(expected);
 
@@ -714,13 +815,17 @@
                 
                 let rowDef = currentEq.rows[currentRow];
                 if (rowDef.isIntermediate) {
-                    return { correct: false, hint: "Notiere den Zwischenschritt (z.B. x+2-2)!" };
+                    return { correct: false, hint: "Tipp: Notiere den Zwischenschritt exakt in der Reihenfolge!" };
                 }
             }
             if (currentPhase === 'right') {
+                if (normalizedExpected === 'x' && normalizedInput === '1x') return { correct: false, hint: "Schreibe die '1' vor dem x nicht." };
+                if (normalizedInput.includes('x') && !normalizedExpected.includes('x')) return { correct: false, hint: "Auf dieser Seite ist kein x mehr!" };
+                if (!normalizedInput.includes('x') && normalizedExpected.includes('x')) return { correct: false, hint: "Hast du das x vergessen?" };
+
                 let rowDef = currentEq.rows[currentRow];
                 if (rowDef.isIntermediate) {
-                    return { correct: false, hint: "Notiere die Rechnung (z.B. 6-2) ungelöst!" };
+                    return { correct: false, hint: "Tipp: Notiere den Zwischenschritt exakt in der Reihenfolge!" };
                 }
             }
             if (currentPhase === 'action') {
@@ -765,7 +870,7 @@
             else if (currentPhase === 'left') {
                 currentPhase = 'right';
                 if (currentEq.rows[currentRow].isIntermediate) {
-                    setFeedback("Gut! Und die ausführliche Rechnung rechts?", "var(--accent-success)");
+                    setFeedback("Gut! Und den Zwischenschritt rechts?", "var(--accent-success)");
                 } else {
                     setFeedback("Gut! Und was ergibt das rechts?", "var(--accent-success)");
                 }
@@ -839,9 +944,10 @@
                 return;
             }
 
-            if (/[0-9\+\-\:,x]/.test(key)) {
+            if (/[0-9\+\-\:,x\*\·]/.test(key)) {
                 let mappedKey = key;
                 if (key === '/') mappedKey = ':'; 
+                if (key === '*') mappedKey = '·'; // PC-Sternchen auf den visuellen Malpunkt mappen
                 inputNumpad(mappedKey);
             } else if (key === 'enter') {
                 checkAnswer();
