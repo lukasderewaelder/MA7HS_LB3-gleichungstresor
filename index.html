@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tresorknacker - Gleichungen Lösen</title>
+    <style>
+        /* --- METALLIC HIGH-TECH STYLING --- */
+        :root {
+            --bg-body: #1e2227;
+            --bg-panel: #282d34;
+            --text-main: #abb2bf;
+            --text-lcd: #10b981; /* Leuchtendes Grün für die Tafel */
+            --accent-action: #0ea5e9; /* Blau für Befehle */
+            --accent-success: #10b981;
+            --accent-error: #ef4444;
+            --accent-warning: #f59e0b;
+            
+            --metal-light: #d1d5db;
+            --metal-mid: #9ca3af;
+            --metal-dark: #4b5563;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        /* Absolute Verhinderung von Scrolling der gesamten Seite */
+        html, body {
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: var(--bg-body);
+            background: radial-gradient(circle at center, #2c313a 0%, #171a1f 100%);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: clamp(5px, 1.5vh, 15px);
+        }
+
+        /* Header (Kompakt) */
+        header {
+            width: 100%;
+            max-width: 1600px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(180deg, #373e48, #282d34);
+            padding: clamp(8px, 1.5vh, 15px) 20px;
+            border-radius: 8px;
+            border: 1px solid #4b5563;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+            margin-bottom: clamp(10px, 2vh, 20px);
+            flex-shrink: 0;
+        }
+
+        h1 { 
+            color: var(--metal-light); 
+            text-transform: uppercase; 
+            letter-spacing: 2px; 
+            font-size: clamp(16px, 3vw, 22px);
+            font-weight: 800; 
+            text-shadow: 0px 1px 2px #000; 
+        }
+
+        select {
+            padding: 5px 10px; font-size: clamp(12px, 2.5vw, 16px); 
+            border-radius: 4px; border: 1px solid var(--metal-mid);
+            background: var(--metal-dark); color: #fff; cursor: pointer; font-weight: bold;
+            outline: none; box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);
+        }
+
+        /* Hauptcontainer: Füllt den gesamten restlichen Platz */
+        .game-container { 
+            display: flex; 
+            max-width: 1600px; 
+            width: 100%; 
+            flex: 1; 
+            gap: clamp(15px, 3vw, 30px);
+            min-height: 0; /* Wichtig für Flex-Overflow */
+        }
+
+        /* --- TAFEL / LCD DISPLAY --- */
+        .board {
+            flex: 1.2;
+            background-color: #0d1117; /* Schwarzes Display */
+            border-radius: 12px;
+            padding: clamp(10px, 3vh, 25px);
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            font-size: clamp(16px, 3.5vh, 34px);
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.9), 0 5px 15px rgba(0,0,0,0.5);
+            border: 4px solid var(--metal-dark);
+            color: var(--text-lcd);
+            display: flex; 
+            flex-direction: column; 
+            gap: clamp(8px, 2vh, 15px);
+            justify-content: center; /* Zentriert die Gleichung vertikal */
+            
+            /* Zeilenumbruch zwingend verhindern */
+            overflow-x: auto;
+            overflow-y: hidden;
+            white-space: nowrap;
+        }
+
+        /* Scrollbar für die Tafel anpassen */
+        .board::-webkit-scrollbar { height: 8px; }
+        .board::-webkit-scrollbar-track { background: rgba(0,0,0,0.5); border-radius: 4px; }
+        .board::-webkit-scrollbar-thumb { background: var(--metal-dark); border-radius: 4px; }
+
+        .step-row { 
+            display: flex; 
+            align-items: center; 
+            opacity: 0.25; 
+            transition: opacity 0.3s ease; 
+            
+            /* Zwingt die Flex-Items in eine Zeile */
+            flex-wrap: nowrap;
+            min-width: max-content; 
+        }
+        
+        .step-row.active { opacity: 1; text-shadow: 0 0 5px rgba(16, 185, 129, 0.4); }
+        .step-row.completed { opacity: 0.6; color: #4b5563; }
+
+        /* WICHTIG: white-space nowrap bei allen Text-Containern der Gleichung */
+        .eq-left { width: 45%; text-align: right; padding-right: clamp(5px, 1vw, 15px); white-space: nowrap; }
+        .eq-center { width: 5%; text-align: center; color: var(--metal-mid); white-space: nowrap; }
+        .eq-right { width: 35%; text-align: left; padding-left: clamp(5px, 1vw, 15px); white-space: nowrap; }
+        .action-area { width: 15%; color: var(--accent-action); border-left: 2px dashed rgba(255,255,255,0.1); padding-left: clamp(5px, 1vw, 15px); white-space: nowrap; }
+        
+        .input-box {
+            display: inline-block; min-width: 40px; border-bottom: 3px solid var(--accent-warning);
+            color: var(--accent-warning); text-align: center; padding: 0 5px;
+            white-space: nowrap;
+        }
+        .input-box.blink { animation: blink 1s infinite alternate; border-bottom-color: var(--text-lcd); color: var(--text-lcd); }
+        @keyframes blink { from { opacity: 1; } to { opacity: 0.3; } }
+
+        /* --- METALLISCHES BEDIENPANEL --- */
+        .controls-panel {
+            flex: 1; 
+            display: flex; 
+            flex-direction: column; 
+            background: linear-gradient(135deg, #3a414a, #21252b);
+            border-radius: 12px; 
+            padding: clamp(10px, 2vw, 20px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.1);
+            border: 2px solid #1a1d21;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* Container für Tresor und Alarme */
+        .safe-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Container für Numpad und Feedback */
+        .numpad-area {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            justify-content: center;
+            align-items: center; /* Hält das Numpad auf extrem breiten Monitoren zentriert */
+            width: 100%;
+        }
+
+        /* --- METALLISCHER DREHREGLER --- */
+        .safe-visual-container {
+            width: clamp(100px, 25vh, 220px); 
+            height: clamp(100px, 25vh, 220px); 
+            position: relative; 
+            margin-bottom: clamp(10px, 1.5vh, 20px);
+        }
+
+        /* Basis-Zylinder */
+        .safe-visual-container::before {
+            content: ''; position: absolute; inset: 0;
+            background: radial-gradient(circle, #4b5563, #1f2937); border-radius: 50%;
+            border: 4px solid #111;
+            box-shadow: inset 0 5px 15px rgba(0,0,0,0.8), 0 5px 10px rgba(0,0,0,0.5);
+        }
+
+        /* Innere Vertiefung (Geöffneter Zustand) */
+        .safe-interior {
+            position: absolute; inset: 15px; background: #050505; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: clamp(20px, 5vh, 40px);
+            box-shadow: inset 0 0 20px rgba(0,0,0,1); z-index: -1;
+        }
+
+        /* Tresortür Basis */
+        .safe-door {
+            position: absolute; inset: 6px;
+            border-radius: 50%; border: 2px solid #111;
+            display: flex; justify-content: center; align-items: center;
+            transition: transform 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-origin: left center;
+        }
+        .safe-door.open { transform: perspective(800px) rotateY(-110deg); }
+
+        /* Der Drehregler selbst */
+        .safe-handle {
+            width: 100%; height: 100%;
+            border-radius: 50%;
+            background: conic-gradient(from 180deg at 50% 50%, #6b7280 0%, #d1d5db 20%, #4b5563 40%, #e5e7eb 50%, #4b5563 60%, #d1d5db 80%, #6b7280 100%);
+            border: 2px solid #1f2937;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.6), inset 0 1px 3px rgba(255,255,255,0.8);
+            position: relative; 
+            transition: transform 0.3s ease;
+        }
+        
+        /* Rote Markierung (Notch) */
+        .safe-handle::after {
+            content: ''; position: absolute; top: 6%; left: 50%; transform: translateX(-50%);
+            width: 6px; height: clamp(8px, 2vh, 14px); background: #ef4444; border-radius: 3px;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.8), 0 0 2px rgba(239, 68, 68, 0.5);
+        }
+
+        /* Innerer Kern des Reglers */
+        .safe-handle::before {
+            content: ''; position: absolute; inset: 20%;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #9ca3af, #4b5563);
+            border: 1px solid #1f2937;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.3), 0 2px 5px rgba(255,255,255,0.3);
+        }
+        
+        .safe-handle.spin { animation: spinfast 1s linear infinite; }
+        @keyframes spinfast { 100% { transform: rotate(360deg); } }
+        
+        /* ALARM & FORTSCHRITT */
+        .top-indicators {
+            display: flex; justify-content: space-between; width: 100%; margin-bottom: clamp(5px, 1.5vh, 15px);
+        }
+        .stage-indicator { display: flex; gap: 6px; }
+        .stage-dot { width: clamp(8px, 1.5vh, 12px); height: clamp(8px, 1.5vh, 12px); background: #111; border-radius: 50%; border: 1px solid var(--metal-dark); }
+        .stage-dot.filled { background: var(--accent-success); box-shadow: 0 0 8px var(--accent-success); border-color: transparent; }
+
+        .alarm-system { display: flex; gap: 8px; }
+        .alarm-light { width: clamp(12px, 2vh, 16px); height: clamp(12px, 2vh, 16px); border-radius: 50%; background: #3f1515; border: 1px solid #000; transition: 0.3s; }
+        .alarm-light.red { background: #ff1744; box-shadow: 0 0 10px #ff1744, 0 0 20px #ff1744; }
+
+        .feedback-msg { 
+            margin-bottom: clamp(5px, 1.5vh, 15px); 
+            font-size: clamp(13px, 2.5vh, 18px); 
+            font-weight: 600; 
+            min-height: clamp(20px, 4vh, 40px); 
+            text-align: center; 
+            color: var(--metal-light); 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+        }
+
+        /* METALLISCHES NUMPAD */
+        .numpad {
+            display: grid; grid-template-columns: repeat(4, 1fr); 
+            grid-template-rows: repeat(5, 1fr); 
+            gap: clamp(6px, 1.5vh, 15px); 
+            width: 100%; 
+            max-width: 550px; /* Verhindert extrem verzerrte Tasten auf 4k Monitoren */
+            flex: 1; 
+        }
+
+        .btn {
+            background: linear-gradient(180deg, #e5e7eb 0%, #9ca3af 100%);
+            color: #111; border: 1px solid #111; border-radius: 6px;
+            font-size: clamp(18px, 3.5vh, 24px); font-weight: bold; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+            box-shadow: 0 clamp(2px, 0.5vh, 4px) 0 #4b5563, inset 0 1px 2px rgba(255,255,255,0.8);
+            font-family: 'Segoe UI', sans-serif;
+        }
+        .btn:active { transform: translateY(clamp(2px, 0.5vh, 4px)); box-shadow: 0 0 0 #4b5563, inset 0 2px 4px rgba(0,0,0,0.3); }
+        
+        .btn.op { background: linear-gradient(180deg, #fcd34d 0%, #d97706 100%); box-shadow: 0 clamp(2px, 0.5vh, 4px) 0 #92400e; color: #111; }
+        .btn.action { background: linear-gradient(180deg, #34d399 0%, #059669 100%); box-shadow: 0 clamp(2px, 0.5vh, 4px) 0 #064e3b; color: white; grid-column: span 4; font-size: clamp(16px, 2.5vh, 20px); letter-spacing: 2px;}
+        .btn.clear { background: linear-gradient(180deg, #f87171 0%, #dc2626 100%); box-shadow: 0 clamp(2px, 0.5vh, 4px) 0 #991b1b; color: white; }
+        .btn.var-x { background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%); box-shadow: 0 clamp(2px, 0.5vh, 4px) 0 #075985; color: white; font-style: italic; }
+
+        /* Overlays (inklusive Tutorial) */
+        .overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.95); z-index: 100; flex-direction: column;
+            justify-content: center; align-items: center; text-align: center; padding: 20px;
+        }
+        .overlay h2 { font-size: clamp(30px, 8vw, 50px); margin-bottom: 20px; font-weight: 900; }
+        .overlay p { font-size: clamp(16px, 4vw, 22px); color: var(--metal-light); margin-bottom: 30px; }
+        .overlay button { 
+            padding: 15px 30px; font-size: clamp(16px, 4vw, 20px); background: linear-gradient(180deg, #34d399, #059669); color: #fff; 
+            border: none; border-radius: 8px; cursor: pointer; font-weight: bold; box-shadow: 0 4px 0 #064e3b; margin-top: 10px;
+        }
+        .overlay button:active { transform: translateY(4px); box-shadow: none; }
+
+        #successScreen h2 { color: var(--accent-success); }
+        #gameOverScreen h2 { color: var(--accent-error); animation: pulseRed 1s infinite alternate; }
+        
+        /* Spezifisches Tutorial Styling */
+        #tutorialScreen h2 { color: var(--accent-action); }
+        .tutorial-content {
+            background: var(--bg-panel);
+            padding: clamp(15px, 4vw, 30px);
+            border-radius: 12px;
+            border: 2px solid var(--metal-dark);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            text-align: left;
+            max-width: 600px;
+            margin-bottom: 20px;
+        }
+        .tutorial-content p {
+            font-size: clamp(14px, 3.5vw, 18px);
+            margin-bottom: 15px;
+            line-height: 1.5;
+            color: var(--text-main);
+        }
+        .tutorial-content strong { color: var(--metal-light); }
+
+        @keyframes pulseRed { from { opacity: 1; text-shadow: 0 0 10px red; } to { opacity: 0.7; text-shadow: 0 0 30px red; } }
+
+        /* --- RESPONSIVE LOGIK --- */
+        @media (max-width: 768px) {
+            .game-container { flex-direction: column; }
+            .board { flex: 0.8; padding: 15px; } 
+            
+            .controls-panel { padding: 10px; flex: 1.5; }
+            
+            .safe-area { flex-direction: row; justify-content: space-evenly; width: 100%; margin-bottom: 10px; align-items: center;}
+            .top-indicators { flex-direction: column; width: auto; margin: 0; gap: 15px; }
+            .stage-indicator { justify-content: center; }
+            .safe-visual-container { width: clamp(80px, 18vh, 120px); height: clamp(80px, 18vh, 120px); margin: 0; }
+            
+            .feedback-msg { min-height: 30px; font-size: clamp(12px, 3vw, 15px); margin-bottom: 5px; }
+        }
+
+        @media (max-width: 400px) {
+            .board { font-size: clamp(14px, 5vw, 18px); padding: 10px; }
+            .btn { font-size: clamp(16px, 4vw, 20px); }
+        }
+
+        @media (max-height: 500px) and (orientation: landscape) {
+            header { display: none; } 
+            body { padding: 5px; }
+            .game-container { flex-direction: row; gap: 10px; }
+            .board { flex: 1; padding: 10px; font-size: clamp(14px, 4vh, 18px); }
+            .controls-panel { flex: 1.5; padding: 10px; flex-direction: row; gap: 15px; align-items: center;}
+            .safe-area { flex: 0.5; flex-direction: column; }
+            .safe-visual-container { width: clamp(60px, 30vh, 90px); height: clamp(60px, 30vh, 90px); margin-bottom: 5px; }
+            .top-indicators { gap: 5px; margin-bottom: 5px; }
+            .numpad-area { flex: 1.5; }
+            .btn { font-size: 16px; padding: 5px; }
+            .feedback-msg { font-size: 12px; min-height: 20px; margin-bottom: 5px; }
+            
+            #tutorialScreen .tutorial-content { padding: 15px; margin-bottom: 10px; }
+            #tutorialScreen p { margin-bottom: 5px; font-size: 12px; }
+            #tutorialScreen h2 { margin-bottom: 10px; font-size: 24px; }
+        }
+
+        .shake { animation: shake 0.4s; }
+        @keyframes shake { 0%, 100% {transform: translateX(0);} 25% {transform: translateX(-5px);} 75% {transform: translateX(5px);} }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Tresorknacker</h1>
+        <div>
+            <select id="levelSelect" onchange="initFullGame()">
+                <option value="1">Level 1 (Einfach)</option>
+                <option value="2">Level 2 (Kommazahlen)</option>
+                <option value="3">Level 3 (Zweistufig)</option>
+            </select>
+        </div>
+    </header>
+
+    <div class="game-container">
+        <!-- TAFEL BEREICH -->
+        <div class="board" id="equationBoard">
+            <!-- Dynamischer Inhalt durch JS -->
+        </div>
+
+        <!-- BEDIENPANEL & TRESOR -->
+        <div class="controls-panel">
+            
+            <div class="safe-area">
+                <div class="top-indicators">
+                    <!-- Schloss Fortschritt -->
+                    <div class="stage-indicator" id="stageIndicator">
+                        <div class="stage-dot" id="stage1"></div>
+                        <div class="stage-dot" id="stage2"></div>
+                        <div class="stage-dot" id="stage3"></div>
+                    </div>
+                    <!-- ALARM SYSTEM -->
+                    <div class="alarm-system">
+                        <div class="alarm-light" id="alarm1"></div>
+                        <div class="alarm-light" id="alarm2"></div>
+                        <div class="alarm-light" id="alarm3"></div>
+                    </div>
+                </div>
+
+                <!-- TRESOR VISUAL (DREHREGLER) -->
+                <div class="safe-visual-container">
+                    <div class="safe-interior">💰</div>
+                    <div class="safe-door" id="safeDoor">
+                        <div class="safe-handle" id="safeHandle"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="numpad-area">
+                <div class="feedback-msg" id="feedbackMsg">Was muss auf beiden Seiten gerechnet werden?</div>
+
+                <!-- NUMPAD -->
+                <div class="numpad">
+                    <button class="btn" onclick="inputNumpad('7')">7</button>
+                    <button class="btn" onclick="inputNumpad('8')">8</button>
+                    <button class="btn" onclick="inputNumpad('9')">9</button>
+                    <button class="btn op" onclick="inputNumpad('+')">+</button>
+
+                    <button class="btn" onclick="inputNumpad('4')">4</button>
+                    <button class="btn" onclick="inputNumpad('5')">5</button>
+                    <button class="btn" onclick="inputNumpad('6')">6</button>
+                    <button class="btn op" onclick="inputNumpad('-')">-</button>
+
+                    <button class="btn" onclick="inputNumpad('1')">1</button>
+                    <button class="btn" onclick="inputNumpad('2')">2</button>
+                    <button class="btn" onclick="inputNumpad('3')">3</button>
+                    <button class="btn op" onclick="inputNumpad(':')">:</button>
+
+                    <button class="btn clear" onclick="clearInput()">C</button>
+                    <button class="btn" onclick="inputNumpad('0')">0</button>
+                    <button class="btn" onclick="inputNumpad(',')">,</button>
+                    <button class="btn var-x" onclick="inputNumpad('x')">x</button>
+                    
+                    <button class="btn action" onclick="checkAnswer()">ENTRIEGELN</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TUTORIAL BILDSCHIRM (NEU) -->
+    <div class="overlay" id="tutorialScreen">
+        <h2>🛠️ ANLEITUNG 🛠️</h2>
+        <div class="tutorial-content">
+            <p>Willkommen beim Tresorknacker! Löse die Gleichungen Schritt für Schritt, um den Code zu knacken.</p>
+            <p><strong>1. Befehl wählen:</strong> Überlege, mit welcher Gegenrechnung du das 'x' alleine bekommst (z.B. |-5 oder |:2).</p>
+            <p><strong>2. Ausführlich notieren:</strong> Schreibe den Rechenweg auf beiden Seiten hin (z.B. x+5-5 = 10-5).</p>
+            <p><strong>3. Ausrechnen:</strong> Fasse beide Seiten zusammen (z.B. x = 5).</p>
+            <p style="color: var(--accent-error); margin-top: 15px;"><strong>🚨 Achtung:</strong> Nach 3 falschen Eingaben löst der Alarm aus!</p>
+        </div>
+        <button onclick="closeTutorial()">Verstanden & Loslegen</button>
+    </div>
+
+    <!-- ERFOLGSBILDSCHIRM -->
+    <div class="overlay" id="successScreen">
+        <h2>🎉 GEÖFFNET! 🎉</h2>
+        <p>Der Code war korrekt. Die Beute gehört dir!</p>
+        <button onclick="initFullGame()">Nächster Tresor</button>
+    </div>
+
+    <!-- GAME OVER BILDSCHIRM -->
+    <div class="overlay" id="gameOverScreen">
+        <h2>🚨 ERWISCHT! 🚨</h2>
+        <p>System gesperrt. Der Alarm wurde ausgelöst!</p>
+        <button onclick="initFullGame()">Neustart</button>
+    </div>
+
+    <script>
+        /* --- JAVASCRIPT LOGIK & ENGINE --- */
+        const MAX_STAGES = 3;
+        const MAX_STRIKES = 3; 
+        
+        let currentStage = 1;
+        let strikes = 0;       
+        let currentEq = null;
+        
+        let currentInput = "";
+        let currentRow = 0;
+        let currentPhase = 'action'; 
+
+        // Startlogik mit Tutorial-Abfrage
+        window.onload = () => {
+            let showTutorial = true;
+            try {
+                // Prüfen ob das Tutorial schon mal gesehen wurde
+                if (localStorage.getItem('tresorknacker_tutorial_seen') === 'true') {
+                    showTutorial = false;
+                }
+            } catch(e) {
+                // Falls localStorage geblockt ist, zeigen wir es sicherheitshalber trotzdem
+                console.warn("LocalStorage nicht verfügbar.");
+            }
+
+            if (showTutorial) {
+                document.getElementById('tutorialScreen').style.display = 'flex';
+            } else {
+                initFullGame();
+            }
+        };
+
+        function closeTutorial() {
+            document.getElementById('tutorialScreen').style.display = 'none';
+            try {
+                localStorage.setItem('tresorknacker_tutorial_seen', 'true');
+            } catch(e) {}
+            initFullGame();
+        }
+
+        function initFullGame() {
+            document.getElementById('successScreen').style.display = 'none';
+            document.getElementById('gameOverScreen').style.display = 'none';
+            document.getElementById('safeDoor').classList.remove('open');
+            document.getElementById('safeHandle').classList.remove('spin');
+            
+            currentStage = 1;
+            strikes = 0; 
+            
+            updateStageLights();
+            updateAlarmLights();
+            startNewEquation();
+        }
+
+        function startNewEquation() {
+            const level = parseInt(document.getElementById('levelSelect').value);
+            currentEq = generateEquationSequence(level);
+            
+            currentRow = 0;
+            currentPhase = 'action';
+            currentInput = "";
+            
+            setFeedback("Knacke das Schloss! Was ist der erste Schritt?", "var(--metal-light)");
+            renderBoard();
+        }
+
+        function updateStageLights() {
+            for (let i = 1; i <= MAX_STAGES; i++) {
+                const light = document.getElementById(`stage${i}`);
+                if (i < currentStage) light.classList.add('filled');
+                else light.classList.remove('filled');
+            }
+        }
+
+        function updateAlarmLights() {
+            for (let i = 1; i <= MAX_STRIKES; i++) {
+                const light = document.getElementById(`alarm${i}`);
+                if (i <= strikes) light.classList.add('red');
+                else light.classList.remove('red');
+            }
+        }
+
+        function triggerGameOver() {
+            setFeedback("ALARM AUSGELÖST!", "var(--accent-error)");
+            setTimeout(() => {
+                document.getElementById('gameOverScreen').style.display = 'flex';
+            }, 500);
+        }
+
+        function generateEquationSequence(level) {
+            let x = Math.floor(Math.random() * 9) + 2; 
+            let rows = [];
+
+            if (level === 1) {
+                let type = Math.random() > 0.5 ? 'add' : 'mult';
+                if (type === 'add') {
+                    let a = Math.floor(Math.random() * 15) + 1;
+                    let isPlus = Math.random() > 0.5;
+                    let b = isPlus ? x + a : x - a;
+                    let op = isPlus ? `-${a}` : `+${a}`;
+                    let opSpaced = isPlus ? `- ${a}` : `+ ${a}`;
+                    let startSign = isPlus ? '+' : '-';
+                    
+                    rows.push({ leftStr: `x ${startSign} ${a}`, rightStr: `${b}`, expectedAction: op });
+                    rows.push({ expectedLeft: `x ${startSign} ${a} ${opSpaced}`, expectedRight: `${b} ${opSpaced}`, expectedAction: null, isIntermediate: true });
+                    rows.push({ expectedLeft: `x`, expectedRight: `${x}`, expectedAction: null, isFinal: true });
+                } else {
+                    let c = Math.floor(Math.random() * 8) + 2;
+                    rows.push({ leftStr: `${c}x`, rightStr: `${c * x}`, expectedAction: `:${c}` });
+                    rows.push({ expectedLeft: `${c}x : ${c}`, expectedRight: `${c * x} : ${c}`, expectedAction: null, isIntermediate: true });
+                    rows.push({ expectedLeft: `x`, expectedRight: `${x}`, expectedAction: null, isFinal: true });
+                }
+            } else if (level === 2) {
+                let xFloat = (Math.random() * 9 + 1).toFixed(1);
+                let xStr = xFloat.replace('.', ',');
+                let type = Math.random() > 0.5 ? 'add' : 'mult';
+                
+                if (type === 'add') {
+                    let aFloat = (Math.random() * 10 + 1).toFixed(1);
+                    let aStr = aFloat.replace('.', ',');
+                    let isPlus = Math.random() > 0.5;
+                    let bFloat = isPlus ? (parseFloat(xFloat) + parseFloat(aFloat)).toFixed(1) : (parseFloat(xFloat) - parseFloat(aFloat)).toFixed(1);
+                    let bStr = bFloat.replace('.', ',');
+                    
+                    let op = isPlus ? `-${aStr}` : `+${aStr}`;
+                    let opSpaced = isPlus ? `- ${aStr}` : `+ ${aStr}`;
+                    let startSign = isPlus ? '+' : '-';
+
+                    rows.push({ leftStr: `x ${startSign} ${aStr}`, rightStr: `${bStr}`, expectedAction: op });
+                    rows.push({ expectedLeft: `x ${startSign} ${aStr} ${opSpaced}`, expectedRight: `${bStr} ${opSpaced}`, expectedAction: null, isIntermediate: true });
+                    rows.push({ expectedLeft: `x`, expectedRight: `${xStr}`, expectedAction: null, isFinal: true });
+                } else {
+                    let cFloat = (Math.floor(Math.random() * 5) + 2); 
+                    let rightFloat = (cFloat * parseFloat(xFloat)).toFixed(1);
+                    let rightStr = rightFloat.replace('.', ',');
+                    
+                    rows.push({ leftStr: `${cFloat}x`, rightStr: `${rightStr}`, expectedAction: `:${cFloat}` });
+                    rows.push({ expectedLeft: `${cFloat}x : ${cFloat}`, expectedRight: `${rightStr} : ${cFloat}`, expectedAction: null, isIntermediate: true });
+                    rows.push({ expectedLeft: `x`, expectedRight: `${xStr}`, expectedAction: null, isFinal: true });
+                }
+            } else if (level === 3) {
+                let c = Math.floor(Math.random() * 5) + 2;
+                let a = Math.floor(Math.random() * 10) + 1;
+                let isPlus = Math.random() > 0.5;
+                let b = isPlus ? (c * x) + a : (c * x) - a;
+                
+                let op1 = isPlus ? `-${a}` : `+${a}`;
+                let op1Spaced = isPlus ? `- ${a}` : `+ ${a}`;
+                let startSign = isPlus ? '+' : '-';
+                
+                rows.push({ leftStr: `${c}x ${startSign} ${a}`, rightStr: `${b}`, expectedAction: op1 });
+                rows.push({ expectedLeft: `${c}x ${startSign} ${a} ${op1Spaced}`, expectedRight: `${b} ${op1Spaced}`, expectedAction: null, isIntermediate: true });
+                rows.push({ expectedLeft: `${c}x`, expectedRight: `${c * x}`, expectedAction: `:${c}` });
+                rows.push({ expectedLeft: `${c}x : ${c}`, expectedRight: `${c * x} : ${c}`, expectedAction: null, isIntermediate: true });
+                rows.push({ expectedLeft: `x`, expectedRight: `${x}`, expectedAction: null, isFinal: true });
+            }
+            return { rows: rows };
+        }
+
+        function renderBoard() {
+            const board = document.getElementById('equationBoard');
+            board.innerHTML = '';
+
+            for (let i = 0; i <= currentRow; i++) {
+                const rowDef = currentEq.rows[i];
+                const isCurrentRow = (i === currentRow);
+                
+                let htmlLeft, htmlRight, htmlAction;
+
+                if (i === 0) {
+                    htmlLeft = rowDef.leftStr; htmlRight = rowDef.rightStr;
+                } else {
+                    if (!isCurrentRow) {
+                        htmlLeft = rowDef.expectedLeft; htmlRight = rowDef.expectedRight;
+                    } else {
+                        htmlLeft = (currentPhase === 'left') ? `<span class="input-box blink">${currentInput || '_'}</span>` : 
+                                   (currentPhase === 'right' || currentPhase === 'action') ? rowDef.expectedLeft : "?";
+                        htmlRight = (currentPhase === 'left') ? "?" :
+                                    (currentPhase === 'right') ? `<span class="input-box blink">${currentInput || '_'}</span>` : 
+                                    (currentPhase === 'action') ? rowDef.expectedRight : "?";
+                    }
+                }
+
+                if (rowDef.expectedAction !== null) {
+                    if (!isCurrentRow) htmlAction = `| ${rowDef.expectedAction}`;
+                    else if (currentPhase === 'action') htmlAction = `| <span class="input-box blink">${currentInput || '_'}</span>`;
+                    else htmlAction = ""; 
+                } else {
+                    htmlAction = ""; 
+                }
+
+                board.innerHTML += `
+                    <div class="step-row ${isCurrentRow ? 'active' : 'completed'}">
+                        <div class="eq-left">${htmlLeft}</div>
+                        <div class="eq-center">=</div>
+                        <div class="eq-right">${htmlRight}</div>
+                        <div class="action-area">${htmlAction}</div>
+                    </div>
+                `;
+            }
+            
+            // Scrolle zur aktuellen Zeile, falls horizontal gescrollt werden muss (auf Handys)
+            board.scrollLeft = board.scrollWidth; 
+        }
+
+        function inputNumpad(val) {
+            if (currentInput.length < 14) {
+                currentInput += val;
+                renderBoard();
+            }
+        }
+
+        function clearInput() {
+            currentInput = "";
+            renderBoard();
+        }
+
+        function setFeedback(msg, color) {
+            const fb = document.getElementById('feedbackMsg');
+            fb.innerText = msg;
+            fb.style.color = color;
+        }
+
+        function normalizeMathString(str) {
+            if (!str) return "";
+            let s = str.replace(/\s+/g, '');
+            s = s.replace(/,/g, '.');
+            s = s.replace(/\d+(\.\d+)?/g, function(match) {
+                return parseFloat(match).toString();
+            });
+            return s;
+        }
+
+        function validateInput(input, expected) {
+            let normalizedInput = normalizeMathString(input);
+            let normalizedExpected = normalizeMathString(expected);
+
+            if (normalizedInput === normalizedExpected) return { correct: true };
+            
+            if (currentPhase === 'left') {
+                if (normalizedExpected === 'x' && normalizedInput === '1x') return { correct: false, hint: "Schreibe die '1' vor dem x nicht." };
+                if (normalizedInput.includes('x') && !normalizedExpected.includes('x')) return { correct: false, hint: "Auf dieser Seite ist kein x mehr!" };
+                if (!normalizedInput.includes('x') && normalizedExpected.includes('x')) return { correct: false, hint: "Hast du das x vergessen?" };
+                
+                let rowDef = currentEq.rows[currentRow];
+                if (rowDef.isIntermediate) {
+                    return { correct: false, hint: "Notiere den Zwischenschritt (z.B. x+2-2)!" };
+                }
+            }
+            if (currentPhase === 'right') {
+                let rowDef = currentEq.rows[currentRow];
+                if (rowDef.isIntermediate) {
+                    return { correct: false, hint: "Notiere die Rechnung (z.B. 6-2) ungelöst!" };
+                }
+            }
+            if (currentPhase === 'action') {
+                let expectedOp = normalizedExpected.charAt(0);
+                if (normalizedInput.charAt(0) !== expectedOp && ['+','-',':'].includes(normalizedInput.charAt(0))) {
+                    return { correct: false, hint: "Nutze die Umkehroperation." };
+                }
+            }
+            return { correct: false, hint: "Code inkorrekt!" };
+        }
+
+        function checkAnswer() {
+            if (strikes >= MAX_STRIKES) return; 
+
+            let expected = "";
+            let rowDef = currentEq.rows[currentRow];
+
+            if (currentPhase === 'action') expected = rowDef.expectedAction;
+            else if (currentPhase === 'left') expected = rowDef.expectedLeft;
+            else if (currentPhase === 'right') expected = rowDef.expectedRight;
+
+            let validation = validateInput(currentInput, expected);
+
+            if (validation.correct) {
+                handleCorrectAnswer();
+            } else {
+                handleWrongAnswer(validation.hint);
+            }
+        }
+
+        function handleCorrectAnswer() {
+            let rowDef = currentEq.rows[currentRow];
+            
+            const handle = document.getElementById('safeHandle');
+            handle.style.transform = `rotate(${Math.random() * 180 + 90}deg)`;
+
+            if (currentPhase === 'action') {
+                currentRow++;
+                currentPhase = 'left';
+                setFeedback("Richtig! Notiere den Zwischenschritt links.", "var(--accent-success)");
+            } 
+            else if (currentPhase === 'left') {
+                currentPhase = 'right';
+                if (currentEq.rows[currentRow].isIntermediate) {
+                    setFeedback("Gut! Und die ausführliche Rechnung rechts?", "var(--accent-success)");
+                } else {
+                    setFeedback("Gut! Und was ergibt das rechts?", "var(--accent-success)");
+                }
+            } 
+            else if (currentPhase === 'right') {
+                if (rowDef.expectedAction !== null) {
+                    currentPhase = 'action';
+                    setFeedback("Korrekt! Welcher Befehl folgt?", "var(--accent-success)");
+                } else {
+                    if (rowDef.isIntermediate) {
+                        currentRow++;
+                        currentPhase = 'left';
+                        setFeedback("Schloss klickt. Linke Seite zusammengefasst?", "var(--accent-success)");
+                    } else if (rowDef.isFinal) {
+                        equationSolved();
+                        return;
+                    }
+                }
+            }
+            currentInput = "";
+            renderBoard();
+        }
+
+        function handleWrongAnswer(hintMsg) {
+            strikes++;
+            updateAlarmLights();
+
+            if (strikes >= MAX_STRIKES) {
+                triggerGameOver();
+                return;
+            }
+
+            setFeedback(`Fehler! ${hintMsg}`, "var(--accent-error)");
+            
+            const board = document.getElementById('equationBoard');
+            board.classList.add('shake');
+            setTimeout(() => board.classList.remove('shake'), 400);
+            
+            currentInput = "";
+            renderBoard();
+        }
+
+        function equationSolved() {
+            currentStage++;
+            updateStageLights();
+            
+            if (currentStage > MAX_STAGES) {
+                setFeedback("TRESOR WIRD GEÖFFNET...", "var(--accent-success)");
+                document.getElementById('safeHandle').classList.add('spin');
+                
+                setTimeout(() => {
+                    document.getElementById('safeDoor').classList.add('open');
+                    setTimeout(() => {
+                        document.getElementById('successScreen').style.display = 'flex';
+                    }, 1500);
+                }, 1000);
+
+            } else {
+                setFeedback(`Schloss ${currentStage - 1} ist offen. Nächste Sicherung...`, "var(--accent-success)");
+                renderBoard(); 
+                setTimeout(() => { startNewEquation(); }, 2500);
+            }
+        }
+        
+        document.addEventListener('keydown', (event) => {
+            const key = event.key.toLowerCase();
+            // Tastatureingaben blockieren, solange das Tutorial oder Overlays offen sind
+            if(document.getElementById('tutorialScreen').style.display === 'flex' || 
+               document.getElementById('gameOverScreen').style.display === 'flex' || 
+               document.getElementById('successScreen').style.display === 'flex') {
+                return;
+            }
+
+            if (/[0-9\+\-\:,x]/.test(key)) {
+                let mappedKey = key;
+                if (key === '/') mappedKey = ':'; 
+                inputNumpad(mappedKey);
+            } else if (key === 'enter') {
+                checkAnswer();
+            } else if (key === 'backspace' || key === 'delete') {
+                clearInput();
+            }
+        });
+
+    </script>
+</body>
+</html>
